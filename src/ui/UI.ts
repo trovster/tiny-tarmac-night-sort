@@ -8,8 +8,9 @@ import type { Mode } from '../game/Storage'
 export const pounds = (n: number) => `£${n.toLocaleString('en-GB')}`
 export interface Actions { start(mode: Mode): void; resume(): void; restart(): void; overtime(): void; menu(): void; pause(): void; mute(): void }
 const MODES: { mode: Mode; name: string; about: string }[] = [
-  { mode: 'night', name: 'Night shift', about: 'Keep the lamps lit until sunrise' },
-  { mode: 'rota', name: 'Tonight’s rota', about: 'The same night for everyone' },
+  { mode: 'night', name: 'Night shift', about: 'Match the colour. Arms close themselves' },
+  { mode: 'rota', name: 'Tonight’s rota', about: 'Colour and shape. The same for everyone' },
+  { mode: 'peak', name: 'Peak season', about: 'Colour and shape, on a faster belt' },
 ]
 const starRow = (stars: boolean[]) => `<span class="stars" role="img" aria-label="${stars.filter(Boolean).length} of 3 stars">${stars.map(s => `<span class="${s ? 'on' : ''}">${icons.star}</span>`).join('')}</span>`
 export const shareText = (n: Night, stars: boolean[], address: string) =>
@@ -31,7 +32,7 @@ export class UI {
       <section class="title" aria-label="Title screen">
         <h1 class="lockup">${LOGO}</h1>
         <div class="modes">${MODES.map(m => `<button class="mode ${m.mode}"><b>${m.name}</b><small>${m.about}</small><i></i></button>`).join('')}</div>
-        <p class="keys"><span><kbd>1 2 3</kbd> or <kbd>← ↓ →</kbd> Open and close the arms</span><span><kbd>Space</kbd> Close them all</span></p>
+        <p class="keys"><span><kbd>1 2 3</kbd> Open and close the arms</span><span><kbd>Space</kbd> Close them all</span></p>
       </section>
       <section class="hud" aria-label="Score">
         <div class="score"><div class="card total"><b>£0</b><span class="streak"></span></div>
@@ -74,7 +75,7 @@ export class UI {
   /** Room to leave round the depot, in pixels: top, right, bottom and left. */
   get room() {
     const w = this.root.clientWidth, h = this.root.clientHeight, tall = h > w, box = (s: string) => this.$(s).getBoundingClientRect()
-    if (document.body.dataset.screen === 'title') return tall ? [box('.lockup').bottom - h * 0.02, 8, h - box('.modes').top - h * 0.02, 8] : [h * 0.05, -w * 0.04, h * 0.06, w * 0.36]
+    if (document.body.dataset.screen === 'title') return tall ? [box('.lockup').bottom - h * 0.02, 8, h - box('.modes').top, 8] : [h * 0.05, -w * 0.04, h * 0.06, w * 0.36]
     return tall ? [box('.score').bottom + 4, 0, 8, 0] : [6, 6, 8, 6]
   }
   title() {
@@ -151,7 +152,7 @@ export class UI {
         this.seen[key] = state
         el.classList.toggle('none', !here); el.classList.toggle('open', b.wanted); el.classList.toggle('dark', n.dark)
         if (here) {
-          el.style.setProperty('--c', t.takes.colour === undefined ? '#fff6e4' : CSS[t.takes.colour])
+          el.style.setProperty('--c', CSS[t.takes.colour])
           const takes = JSON.stringify(t.takes)
           if (el.dataset.takes !== takes) { el.dataset.takes = takes; q('.what').innerHTML = takesIcon(t.takes) }
           q('.where').textContent = t.district; q('.count').innerHTML = `${t.loaded.length}/${t.capacity}<small>${clockAt(t.leaves)}</small>`

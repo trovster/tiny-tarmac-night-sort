@@ -4,9 +4,9 @@ import { modules } from './harness.mjs'
 
 const { server, result: [N, { Deal, matches, KINDS }, { Bot }] } = await modules(['game/Night', 'game/Deal', 'game/Bot'])
 after(() => server.close())
-const { Night, NIGHT, HOUR, ARMS, STRIKES, starsFor, clockAt } = N, DT = 1 / 30
-const play = (seed, skill = [], look = () => {}, until = NIGHT) => {
-  const n = new Night(seed), bot = new Bot(n, ...skill)
+const { Night, NIGHT, HOUR, ARMS, LEVELS, STRIKES, starsFor, clockAt } = N, DT = 1 / 30
+const play = (seed, skill = [], look = () => {}, until = NIGHT, rules = {}) => {
+  const n = new Night(seed, 0, rules), bot = new Bot(n, ...skill)
   while (n.phase !== 'over' && n.time < until) { bot.step(DT); n.step(DT); look(n, n.events.splice(0)) }
   return n
 }
@@ -33,8 +33,23 @@ test('an arm never moves under a parcel, and moves as soon as it has gone', () =
   n.parcels.push({ id: 99, kind: KINDS[0], express: false, bay: -1, s: ARMS[0] - 0.3, branch: -1, b: 0, missed: false })
   n.toggle(0)
   assert.equal(n.bays[0].open, false); assert.equal(n.events.at(-1).type, 'wait')
-  for (let i = 0; i < 20; i++) n.step(DT)
+  while (n.parcels[0].s < ARMS[0] + 3.4) { n.step(DT); assert.equal(n.bays[0].open, false) } // the arm stands past the branch
+  for (let i = 0; i < 3; i++) n.step(DT)
   assert.equal(n.bays[0].open, true); assert.ok(n.parcels[0].branch < 0)
+})
+test('on the first level an arm closes after one parcel, unless it is pressed again', () => {
+  for (const [rules, again, open] of [[LEVELS.night, false, false], [LEVELS.night, true, true], [LEVELS.rota, false, true], [LEVELS.peak, false, true]]) {
+    const n = new Night(2, 0, rules)
+    while (n.bays[0].state !== 'here') n.step(DT)
+    n.parcels.length = 0
+    const p = { id: 99, kind: KINDS[0], express: false, bay: -1, s: ARMS[0] - 2, branch: -1, b: 0, missed: false }
+    n.toggle(0); n.parcels.push(p)
+    while (p.branch < 0) n.step(DT)
+    assert.equal(n.bays[0].open, true) // not while the parcel is still turning
+    if (again) n.toggle(0)
+    for (let i = 0; i < 20; i++) n.step(DT)
+    assert.equal(n.bays[0].open, open)
+  }
 })
 test('trucks are never overfilled, wait for what is on its way, and leave when they are full or due', () => {
   let left = 0
@@ -86,6 +101,20 @@ test('slips cost: a careful worker gets there, a clumsy one mostly doesn’t', (
   assert.ok(dawn([0.6, 0.03, 0.3]) > 0.9)
   const middling = dawn([0.65, 0.05, 0.35]), clumsy = dawn([0.7, 0.06, 0.4])
   assert.ok(middling > 0.35 && middling < 0.95, `${middling}`); assert.ok(clumsy < 0.45, `${clumsy}`)
+})
+test('the first level is sorted by colour, and the others by colour and shape', () => {
+  for (const [rules, shapes] of [[LEVELS.night, false], [LEVELS.rota, true], [LEVELS.peak, true]]) for (let seed = 0; seed < 10; seed++) play(seed, [], n => {
+    const takes = n.bays.filter(b => b.truck).map(b => b.truck.takes)
+    for (const t of takes) { assert.ok(t.colour >= 0 && t.colour < 4); assert.equal(!!t.shapes?.length, shapes) }
+    if (!shapes) assert.equal(new Set(takes.map(t => t.colour)).size, takes.length)
+  }, NIGHT, rules)
+})
+test('the first level is easier, the third is harder, and a perfect night is possible on both', () => {
+  const dawn = (rules, skill, seeds = 60) => { let n = 0; for (let seed = 0; seed < seeds; seed++) n += play(seed, skill, undefined, NIGHT, rules).time >= NIGHT; return n / seeds }
+  const clumsy = [0.7, 0.06, 0.4], slow = [0.6, 0.03, 0.3]
+  assert.ok(dawn(LEVELS.night, clumsy) > dawn(LEVELS.rota, clumsy) + 0.3)
+  assert.ok(dawn(LEVELS.peak, slow) < 0.4)
+  for (const rules of [LEVELS.night, LEVELS.peak]) for (let seed = 0; seed < 60; seed++) assert.equal(play(seed, [], undefined, NIGHT, rules).mistakes, 0, `seed ${seed}`)
 })
 test('doing nothing loses, and quickly', () => {
   for (let seed = 0; seed < 30; seed++) { const n = play(seed, [1e9]); assert.equal(n.phase, 'over'); assert.ok(n.time < NIGHT * 0.7 && n.score < 250) }

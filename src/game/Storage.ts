@@ -1,5 +1,5 @@
-/** Any night, or the same one for everybody today. */
-export type Mode = 'night' | 'rota'
+/** An easier night, the same one for everybody today, or a faster one. */
+export type Mode = 'night' | 'rota' | 'peak'
 
 const NS = 'tt-night'
 export interface Best { total: number; stars: boolean[]; date?: string }

@@ -17,9 +17,9 @@ const app = document.querySelector<HTMLDivElement>('#app')!, splash = document.g
 app.innerHTML = '<canvas aria-hidden="true"></canvas>'
 try {
   const game = new Game(app.querySelector('canvas')!, app)
-  // ?mode=night or rota starts straight away. ?hour=3 starts at 01:00, and ?seed= picks the parcels and trucks.
-  const query = new URLSearchParams(location.search), mode = query.get('mode'), hour = Number(query.get('hour')), seed = Number(query.get('seed'))
-  if (mode === 'night' || mode === 'rota' || hour > 0) game.start(mode === 'rota' ? 'rota' : 'night', seed || undefined, Math.min(7, Math.max(0, Math.floor(hour))))
+  // ?mode=night, rota or peak starts straight away. ?hour=3 starts at 01:00, and ?seed= picks the parcels and trucks.
+  const query = new URLSearchParams(location.search), mode = (['night', 'rota', 'peak'] as const).find(m => m === query.get('mode')), hour = Number(query.get('hour')), seed = Number(query.get('seed'))
+  if (mode || hour > 0) game.start(mode ?? 'night', seed || undefined, Math.min(7, Math.max(0, Math.floor(hour))))
   if (import.meta.env.DEV) Object.assign(window, { game })
   if (import.meta.hot) import.meta.hot.dispose(() => game.dispose())
   void document.fonts.ready.then(() => {

@@ -2,7 +2,7 @@ import { BackSide, BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, H
 import type { BufferGeometry, Object3D, Scene, WebGLRenderer } from 'three'
 import { CREAM, DARK, FLOOR, STEEL, truck, YELLOW } from '../models'
 import { Batch, flat, seeded, shade } from '../Shapes'
-import type { Kind, Takes } from './Deal'
+import type { Kind } from './Deal'
 import { ARMS, BRANCH, HOUR } from './Night'
 import type { Night, Parcel, Truck } from './Night'
 import { Puffs } from './Puffs'
@@ -10,6 +10,8 @@ import { Puffs } from './Puffs'
 /** Blue, amber, green and pink. */
 export const COLOURS = [0x2f8fe0, 0xf0a51f, 0x3fae5a, 0xe0508f]
 const DOCK = 0.9, BELT = DOCK + 0.75, EDGE = 5, TRUNK = -4.5, START = -19, SIZE = 1.5, LOADED = 1.28 / SIZE, PIT = 15.8
+/** How far past the middle of its branch an arm's post is, so that the open arm ends on the branch's right-hand side. */
+const POST = 2.77
 /** Where along the depot a parcel this far along the main belt is. */
 const at = (s: number) => START + s
 export const BAYS = ARMS.map(at)
@@ -104,10 +106,10 @@ export class Depot {
       scene.add(sides.mesh(side), group); this.trims.push({ side, arrows: lit, group })
       for (const s of [-1, 1]) b.quad(shade(YELLOW, 0.8), 11, 0.2, EDGE + 5.8, z + s * 2.5, 0.02)
       // The arm that turns parcels off. It swings from a post beside the belt.
-      const pivot = new Group(), bar = new MeshLambertMaterial({ color: YELLOW }), bulb = new MeshBasicMaterial({ color: 0xffffff }), arm = new Mesh(new BoxGeometry(0.24, 0.55, 2.75), bar), lamp = new Mesh(new Batch().blob(0xffffff, 0.34).geometry(), bulb)
+      const pivot = new Group(), bar = new MeshLambertMaterial(), bulb = new MeshBasicMaterial({ color: 0xffffff }), arm = new Mesh(new BoxGeometry(0.24, 0.55, 2.75), bar), lamp = new Mesh(new Batch().blob(0xffffff, 0.34).geometry(), bulb)
       arm.position.set(0, BELT + 0.4, -1.3); arm.castShadow = true; lamp.position.y = BELT + 1.05
-      pivot.position.set(TRUNK - 1.02, 0, z + 1.3); pivot.add(arm, lamp); scene.add(pivot)
-      b.cylinder(0x5d616b, 0.3, 0.85, { x: TRUNK - 1.02, y: BELT - 0.1, z: z + 1.3 })
+      pivot.position.set(TRUNK - 1.02, 0, z + POST); pivot.add(arm, lamp); scene.add(pivot)
+      b.cylinder(0x5d616b, 0.3, 0.85, { x: TRUNK - 1.02, y: BELT - 0.1, z: z + POST })
       this.arms.push({ pivot, bulb, bar })
       const spot = new SpotLight(0xffd9a0, 4.6, 0, 0.5, 0.75, 0); spot.position.set(EDGE - 1, 17, z + 1); spot.target.position.set(EDGE + 1, 0, z); scene.add(spot, spot.target); this.lamps.push(spot)
     })
@@ -131,7 +133,6 @@ export class Depot {
     scene.add(this.halo, this.puffs.mesh)
   }
   private box(k: Kind, cast = true) { const m = new Mesh(this.boxes[k.colour * 4 + k.shape], this.parcel); m.castShadow = cast; m.receiveShadow = true; return m }
-  private colour(t: Takes) { return t.colour === undefined ? CREAM : COLOURS[t.colour] }
 
   reset(night: Night) {
     for (const l of [...this.away, ...this.lorries]) l?.root.removeFromParent()
@@ -141,7 +142,7 @@ export class Depot {
   }
   /** A truck backs in. */
   arrive(i: number, t: Truck) {
-    const root = truck({ colour: this.colour(t.takes), material: this.material }), load = new Group()
+    const root = truck({ colour: COLOURS[t.takes.colour], material: this.material }), load = new Group()
     root.rotation.y = Math.PI / 2; root.position.set(60, 0, BAYS[i]); load.rotation.y = -Math.PI / 2; root.children[1].add(load); this.scene.add(root)
     if (t.takes.shapes) t.takes.shapes.forEach((s, k) => { // what it takes, on the bonnet
       const g = new Batch(); mark(g, s, 0.52, 0, 0x26272d); mark(g, s, 0.42, 0.01)
@@ -206,11 +207,11 @@ export class Depot {
       if (p.express) { this.halo.visible = Math.sin(time * 14) > -0.3; this.halo.position.copy(m.position); this.halo.position.y += SIZE * 0.36; this.halo.rotation.copy(m.rotation) }
     }
     night.bays.forEach((b, i) => {
-      const { pivot, bulb, bar } = this.arms[i], shut = night.locked(b), waiting = b.wanted !== b.open, trim = this.trims[i], to = b.open ? -0.86 : 0
+      const { pivot, bulb, bar } = this.arms[i], waiting = b.wanted !== b.open, trim = this.trims[i], to = b.open ? -0.86 : 0
       pivot.rotation.y += (to - pivot.rotation.y) * (1 - Math.exp(-dt * 24))
-      bulb.color.set(waiting ? Math.sin(time * 26) > 0 ? 0xffffff : 0x55586a : b.wanted ? 0x8dff5a : shut ? 0x4a4c5c : 0xff6a4a); bar.color.set(b.open ? 0xb8f06a : shut ? 0x6c6f80 : YELLOW)
-      const colour = b.truck && !night.dark ? this.colour(b.truck.takes) : 0x6c6f80
-      trim.side.color.lerp(tint.set(colour), 1 - Math.exp(-dt * 8)); trim.arrows.color.copy(trim.side.color).multiplyScalar(b.open ? 1 : 0.45); trim.group.position.x = (TRUNK + 1.1 + EDGE + 0.6) / 2 - 0.6 + this.rolled
+      const colour = b.truck && !night.dark ? COLOURS[b.truck.takes.colour] : 0x6c6f80
+      trim.side.color.lerp(tint.set(colour), 1 - Math.exp(-dt * 8)); bulb.color.copy(waiting && Math.sin(time * 26) > 0 ? tint.set(0xffffff) : trim.side.color); bar.color.copy(trim.side.color); bar.emissive.copy(bar.color).multiplyScalar(0.55) // it's out of the lamplight
+      trim.arrows.color.copy(trim.side.color).multiplyScalar(b.open ? 1 : 0.45); trim.group.position.x = (TRUNK + 1.1 + EDGE + 0.6) / 2 - 0.6 + this.rolled
       const l = this.lorries[i]
       if (l) {
         const t = b.state === 'in' ? 1 - Math.max(0, b.clock) / 2 : 1

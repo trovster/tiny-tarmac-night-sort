@@ -1,13 +1,18 @@
 import { Deal, matches } from './Deal.ts'
 import type { Kind, Takes } from './Deal.ts'
+import type { Mode } from './Storage.ts'
 
 /** Metres along the main belt: the three arms, and the chute at the end. A branch is this long too. */
 export const ARMS = [12.1, 19, 25.9], END = 33, BRANCH = 9.4
 export const STRIKES = 5, HOUR = 45, NIGHT = 8 * HOUR, STREAK = 8, MOST = 5, FULL_TRUCKS = 15
 /** This many full trucks light a lamp again. */
 export const RELIGHT = 3
-/** Half the length of belt a parcel needs to itself while it goes past an arm. */
-const PASS = 0.95, IN = 2, OUT = 2
+/** How far before an arm's branch a parcel has the arm to itself, and how far after: along the belt, as the arm stands just past the branch, or up the branch. */
+const PASS = 0.95, CLEAR = 3.5, TURNED = 1.5, IN = 2, OUT = 2
+
+/** What sets a level apart: trucks that only mind the colour, arms that close after every parcel, and how many times faster it all comes. */
+export interface Rules { plain?: boolean; closes?: boolean; rush?: number }
+export const LEVELS: Record<Mode, Rules> = { night: { plain: true, closes: true }, rota: {}, peak: { rush: 1.25 } }
 
 export interface Pace { speed: number; gap: number; stray: number; slack: number }
 /** 22:00 to 05:00: how fast the belt runs (m/s), seconds between parcels, and how many match nothing. */
@@ -44,15 +49,16 @@ export class Night {
   best = 0
   phase: 'night' | 'over' = 'night'
   overtime = false
+  readonly rules: Rules
   private deal: Deal
   private next = 0.4
   private id = 0
-  constructor(seed = 1, hour = 0) {
-    this.deal = new Deal(seed); this.time = hour * HOUR
+  constructor(seed = 1, hour = 0, rules: Rules = {}) {
+    this.rules = rules; this.deal = new Deal(seed); this.time = hour * HOUR
     this.bays = [0, 1, 2].map(i => ({ state: 'empty', clock: hour || i < 2 ? 0.01 + i * 0.35 : HOUR, open: false, wanted: false, coming: 0, dealt: 0 }))
   }
   get hour() { return Math.floor(this.time / HOUR) }
-  get pace() { return paceFor(this.hour) }
+  get pace() { const p = paceFor(this.hour), { rush = 1 } = this.rules; return { ...p, speed: p.speed * rush, gap: p.gap / rush } }
   /** 04:00: a power cut. The boards and the lamps go out for five seconds. */
   get dark() { const t = this.time - 6 * HOUR; return t > 12 && t < 17 }
   get streak() { return Math.min(MOST, 1 + Math.floor(this.run / STREAK)) }
@@ -64,7 +70,7 @@ export class Night {
     const there = ARMS[this.bays.indexOf(b)] / this.pace.speed
     return this.time + there + 0.5 < b.truck.leaves && (b.state === 'here' || b.clock < there - 0.5)
   }
-  private passing(i: number) { return this.parcels.some(p => p.branch < 0 ? Math.abs(p.s - ARMS[i]) < PASS : p.branch === i && p.b < PASS) }
+  private passing(i: number) { return this.parcels.some(p => p.branch < 0 ? p.s > ARMS[i] - PASS && p.s < ARMS[i] + CLEAR : p.branch === i && p.b < TURNED) }
   /** Opens or closes an arm. If a parcel is going past it, the change waits. */
   toggle(i: number) {
     const b = this.bays[i]
@@ -106,7 +112,7 @@ export class Night {
       if (b.open && !this.locked(b)) {
         p.branch = i; p.b = p.s - at; b.coming++; this.events.push({ type: 'turn', parcel: p })
         if (p.bay >= 0 && p.bay !== i) this.bays[p.bay].dealt-- // another will have to do
-        if (this.locked(b)) this.shut(i)
+        if (this.rules.closes || this.locked(b)) b.wanted = false // once this one is out of its way
         return false
       }
       if (!this.locked(b) && matches(b.truck!.takes, p.kind)) { p.missed = true; this.events.push({ type: 'miss', parcel: p }) }
@@ -155,7 +161,7 @@ export class Night {
     if (b.state !== 'empty' && b.state !== 'in' && b.state !== 'out' || (b.clock -= dt) > 0) return
     if (b.state === 'in') { b.state = 'here'; return }
     b.truck = undefined
-    const here = this.bays.flatMap(o => o.truck ? [o.truck.takes] : []), { gap, slack } = this.pace, t = this.deal.truck(this.hour, here)
+    const here = this.bays.flatMap(o => o.truck ? [o.truck.takes] : []), { gap, slack } = this.pace, t = this.deal.truck(this.hour, here, this.rules.plain)
     b.truck = { ...t, loaded: [], arrived: this.time, leaves: this.time + IN + 3 + t.capacity * gap * 4 * slack }
     b.state = 'in'; b.clock = IN; b.dealt = b.coming = 0; this.events.push({ type: 'arrive', bay: i })
   }

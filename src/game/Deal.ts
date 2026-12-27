@@ -2,9 +2,9 @@ import { seeded } from '../Shapes.ts'
 import type { Bay, Night } from './Night.ts'
 
 export interface Kind { colour: number; shape: number }
-/** What a truck takes. Nothing said about colour or shape means any. */
-export interface Takes { colour?: number; shapes?: number[] }
-export const matches = (t: Takes, k: Kind) => (t.colour === undefined || t.colour === k.colour) && (!t.shapes || t.shapes.includes(k.shape))
+/** What a truck takes. Without shapes, any will do. */
+export interface Takes { colour: number; shapes?: number[] }
+export const matches = (t: Takes, k: Kind) => t.colour === k.colour && (!t.shapes || t.shapes.includes(k.shape))
 export const KINDS: Kind[] = [0, 1, 2, 3].flatMap(colour => [0, 1, 2, 3].map(shape => ({ colour, shape })))
 export const DISTRICTS = ['Harbour', 'Airport', 'Farm', 'Circus', 'Movie Studio', 'The Woods']
 /** The most parcels in a row for one place. */
@@ -18,16 +18,15 @@ export class Deal {
   constructor(seed: number) { this.random = seeded(seed % 2147483646 + 1); this.random(); this.district = Math.floor(this.random() * DISTRICTS.length) }
   private pick<T>(list: T[]) { return list[Math.floor(this.random() * list.length)] }
 
-  /** A truck for this hour. Every truck takes something that none of the others do, and there is always something left for the chute. */
-  truck(hour: number, here: Takes[]): { takes: Takes; capacity: number; district: string } {
+  /** A truck for this hour, for a colour and a shape or two, or `plain` for a colour alone. Every truck takes something that none of the others do, and there is always something left for the chute. */
+  truck(hour: number, here: Takes[], plain = false): { takes: Takes; capacity: number; district: string } {
     const n = () => Math.floor(this.random() * 4)
-    const sorts: (() => Takes)[] = [() => ({ colour: n(), shapes: [n()] }), () => ({ colour: n(), shapes: [n()] })]
-    if (hour >= 1) sorts.push(() => ({ shapes: [n()] }))
-    if (hour >= 2) sorts.push(() => ({ colour: n() }))
-    if (hour >= 4) sorts.push(() => { const a = n(), b = (a + 1 + Math.floor(this.random() * 3)) % 4; return { shapes: [Math.min(a, b), Math.max(a, b)] } })
     let takes: Takes
-    do takes = this.pick(sorts)()
-    while ([...here, takes].some((_, i, all) => !KINDS.some(k => all.every((o, j) => matches(o, k) === (i === j)))) || KINDS.filter(k => [...here, takes].some(t => matches(t, k))).length > (here.length < 2 ? 12 : 13)) // one more exact truck always fits
+    do {
+      const a = n(), b = (a + 1 + Math.floor(this.random() * 3)) % 4
+      takes = plain ? { colour: n() } : { colour: n(), shapes: hour >= 4 && this.random() < 0.4 ? [Math.min(a, b), Math.max(a, b)] : [a] }
+    }
+    while ([...here, takes].some((_, i, all) => !KINDS.some(k => all.every((o, j) => matches(o, k) === (i === j))))) // three trucks never take all four colours
     this.district = (this.district + 1 + Math.floor(this.random() * 2)) % DISTRICTS.length
     return { takes, capacity: hour < 1 ? 6 : 6 + Math.floor(this.random() * Math.min(7, 2 + hour)), district: DISTRICTS[this.district] }
   }

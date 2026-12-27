@@ -18,9 +18,7 @@ const TAPE = ['<path d="M0 10h24v4H0z"/>', '<path d="M3 0h3v24H3zM10.500 0h3v24h
 const NAMES = ['circles', 'squares', 'triangles', 'stars']
 export const COLOUR_NAMES = ['Blue', 'Amber', 'Green', 'Pink'], CSS = ['#2f8fe0', '#f0a51f', '#3fae5a', '#e0508f']
 /** What a truck takes, as a picture and in words. */
-export const takesIcon = ({ colour, shapes }: { colour?: number; shapes?: number[] }) => (shapes ?? [-1]).map(s => `<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">${
-  s < 0 ? `<g><rect width="24" height="24" rx="2" fill="${CSS[colour!]}"/><g fill="#000" fill-opacity=".4">${TAPE[colour!]}</g></g>` : `<g fill="${colour === undefined ? '#fff6e4' : CSS[colour]}">${SHAPES[s]}</g>`}</svg>`).join('')
-export const takesWords = ({ colour, shapes }: { colour?: number; shapes?: number[] }) => {
-  const words = !shapes ? `${COLOUR_NAMES[colour!]} parcels` : `${colour === undefined ? '' : COLOUR_NAMES[colour] + ' '}${shapes.map(s => NAMES[s]).join(' and ')}${colour === undefined ? ' of any colour' : ''}`
-  return words[0].toUpperCase() + words.slice(1)
-}
+export const takesIcon = ({ colour, shapes }: { colour: number; shapes?: number[] }) => (shapes ?? [-1]).map(s => `<svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">${
+  s < 0 ? `<g><rect width="24" height="24" rx="2" fill="${CSS[colour]}"/><g fill="#000" fill-opacity=".4">${TAPE[colour]}</g></g>` : `<g fill="${CSS[colour]}">${SHAPES[s]}</g>`}</svg>`).join('')
+export const takesWords = ({ colour, shapes }: { colour: number; shapes?: number[] }) =>
+  !shapes ? `${COLOUR_NAMES[colour]} parcels` : `${COLOUR_NAMES[colour]} ${shapes.map(s => NAMES[s]).join(' and ')}`

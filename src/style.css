@@ -90,7 +90,7 @@ body:not([data-screen=title]) .title { opacity: 0; visibility: hidden; }
 .mode small { font-size: 1em; opacity: .85; line-height: 1.2; }
 .mode i { font-style: normal; color: var(--plate); }
 .mode::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--plate); }
-.mode.rota::after { background: #ff9d7a; }
+.mode.rota::after { background: #ff9d7a; } .mode.peak::after { background: var(--yellow); }
 .mode:is(:hover, :focus-visible) { background: var(--plate); color: var(--ink); translate: 0 -5px; }
 .mode:is(:hover, :focus-visible) i { color: inherit; }
 .mode:active { translate: 0 1px; }

@@ -4,16 +4,16 @@ import { takesWords } from '../ui/icons'
 import { UI } from '../ui/UI'
 import { Bot } from './Bot'
 import { BAYS, Depot, PLACES } from './Depot'
-import { ARMS, Night, NIGHT, starsFor } from './Night'
+import { ARMS, LEVELS, Night, NIGHT, starsFor } from './Night'
 import type { NightEvent } from './Night'
 import { Sound } from './Sound'
 import { loadMuted, loadTaught, saveBest, saveMuted, saveTaught, seedFor, today } from './Storage'
 import type { Mode } from './Storage'
 
 const STEP = 1 / 60, FOV = 26
-const KEYS: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2, ArrowLeft: 0, ArrowDown: 1, ArrowRight: 2 }
+const KEYS: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }
 /** What is new each hour. */
-const NEWS: Record<number, string> = { 1: '23:00. A third truck', 2: '00:00. Some trucks take a colour', 3: '01:00. Fog', 4: '02:00. Some trucks take two shapes', 5: '03:00. Express parcels: £50 each', 6: '04:00. Is that light flickering?', 7: '05:00. The rush' }
+const NEWS: Record<number, string> = { 1: '23:00. A third truck', 3: '01:00. Fog', 4: '02:00. Some trucks take two shapes', 5: '03:00. Express parcels: £50 each', 6: '04:00. Is that light flickering?', 7: '05:00. The rush' }
 type Screen = 'title' | 'playing' | 'paused' | 'results'
 
 export class Game {
@@ -136,8 +136,8 @@ export class Game {
   start(mode: Mode, seed = mode === 'rota' ? seedFor(today()) : Math.floor(Math.random() * 1e9), hour = 0) {
     this.mode = 'playing'; this.kind = mode; this.late = hour > 0; this.bot = undefined
     this.wake(); this.sound?.play('tap')
-    this.load(new Night(seed, hour)); this.ui.play(); this.ui.hint(''); this.ui.update(this.night); this.look()
-    if (this.lesson < 9) { this.lesson = 0; this.teach() }
+    this.load(new Night(seed, hour, LEVELS[mode])); this.ui.play(); this.ui.hint(''); this.ui.update(this.night); this.look()
+    if (this.lesson < 9) { this.lesson = 0; this.teach() } else if (!this.night.rules.closes) this.ui.toast('Match the colour and the shape. The arms stay open')
   }
   pause() {
     if (this.mode === 'playing') { this.mode = 'paused'; this.ui.pause(); this.sound?.belt(0); this.haptics.stop() }
@@ -148,8 +148,8 @@ export class Game {
   private teach() {
     const touch = document.body.classList.contains('touch'), n = this.night, i = n.bays.findIndex(b => b.state === 'here' || b.state === 'in'), t = n.bays[i]?.truck
     if (this.lesson === 0) this.ui.hint(t ? `${takesWords(t.takes)} go to ${t.district}. ${touch ? 'Tap that truck' : `Press ${i + 1}`} to open its arm` : 'Here come the parcels, and the trucks')
-    else if (this.lesson === 1) this.ui.hint(`The arm stays open. ${touch ? 'Tap' : 'Press'} again to close it before a parcel that doesn’t belong`)
-    else if (this.lesson === 2) this.ui.hint('Whatever matches no truck goes down the chute by itself. Just let it pass')
+    else if (this.lesson === 1) this.ui.hint(n.rules.closes ? 'One parcel turns off, and then the arm closes by itself' : `The arm stays open. ${touch ? 'Tap' : 'Press'} again to close it before a parcel that doesn’t belong`)
+    else if (this.lesson === 2) this.ui.hint(`${n.rules.closes ? `${touch ? 'Tap' : 'Press'} again for the next one. ` : ''}Whatever matches no truck goes down the chute by itself`)
     else this.ui.hint('')
   }
   private learn(e: NightEvent) {
@@ -179,7 +179,7 @@ export class Game {
         if (e.full) { sound('full'); pop(`Full! +${e.pay}`, e.bay, 'big-one', 7) } else if (e.light) { pop('Half empty!', e.bay, 'bad', 7); sound('wrong'); this.strike() } else pop('Gone', e.bay, '', 7)
         if (e.relit) { sound('relit'); if (!quiet) ui.toast('Three full trucks: a lamp is back on') }
         break
-      case 'hour': sound('hour'); if (!quiet && NEWS[e.hour]) ui.toast(NEWS[e.hour]); break
+      case 'hour': sound('hour'); if (!quiet && NEWS[e.hour] && !(n.rules.plain && e.hour === 4)) ui.toast(NEWS[e.hour]); break
       case 'sunrise': if (!quiet) this.ending = 0.6; break
       case 'over': this.ending = 1.6; break
     }
