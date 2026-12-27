@@ -1,10 +1,10 @@
-// Regenerates the artwork from src/ui/logo.ts and brand/scene.ts: node scripts/artwork.mjs (npm run artwork).
-// Needs Chrome or Playwright's headless Chromium. See docs/artwork.md. No dev server: the game doesn't exist yet.
+// Regenerates the artwork from src/ui/logo.ts and the running game: node scripts/artwork.mjs (npm run artwork).
+// Needs Chrome or Playwright's headless Chromium. It starts its own dev server. See docs/artwork.md.
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { build } from 'vite'
+import { createServer } from 'vite'
 import { ICON, LOGO } from '../src/ui/logo.ts'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -55,16 +55,24 @@ for (const [file, size, fill] of [['favicon-32', 32, 0.94], ['apple-touch-icon',
 // 2. Logo: the title lockup, on its own and transparent.
 await page(`<style>${face}body{margin:0}svg{display:block;width:100vw}</style>${LOGO}`, 1500, 960, true)
 await shot('ui/logo.webp', 'webp', 90)
-// 3. The scene, staged from the game's models in brand/scene.ts: on its own, then as the social card with the logo over it.
-const bundle = await build({ root: ROOT, configFile: false, publicDir: false, logLevel: 'warn', build: { write: false, lib: { entry: join(ROOT, 'brand/scene.ts'), formats: ['iife'], name: 'scene' } } })
-const code = [bundle].flat()[0].output[0].code.replaceAll('</script', '<\\/script')
-const scene = async (over, width, height) => {
-  await page(`<style>${face}body{margin:0;overflow:hidden}canvas{display:block}.logo-art{position:absolute;left:3.5%;top:50%;translate:0 -50%;width:47%;filter:drop-shadow(0 8px 0 #0004)}</style><span style="font:italic 900 20px Barlow;position:absolute;opacity:0">.</span>${over}<script>${code}</script>`, width, height)
-  for (let t = 0; !(await run('window.drawn')); t++) { if (t > 60) throw new Error('The scene was not drawn: open brand/scene.ts in a browser to see why'); await sleep(250) }
+// 3. The game itself, part way through a night, from above: on its own, then as the social card with the logo over it.
+const server = await createServer({ root: ROOT, logLevel: 'warn', server: { port: 0, hmr: false } })
+await server.listen()
+const capture = async (file, format, width, height, logo, x, fov) => {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+  await send('Page.navigate', { url: `http://localhost:${server.httpServer.address().port}/?mode=night&hour=4&seed=8` })
+  for (let t = 0; !(await run('!!window.game && !document.getElementById("splash")')); t++) { if (t > 80) throw new Error('The game did not load'); await sleep(250) }
+  await run(`(() => {
+    game.renderer.setAnimationLoop(null); game.ui.root.style.display = 'none'; 
+    const busy = () => { const n = game.night, belt = n.parcels.filter(p => p.branch < 0 && p.s > 8 && p.s < 29); return n.bays.every(b => b.state === 'here' && b.truck.loaded.length > 1) && belt.length > 3 && n.bays.some(b => b.coming) && new Set(belt.map(p => p.kind.colour)).size > 2 }
+    find: for (let seed = 1; seed < 60; seed++) { game.start('night', seed, 2); for (let i = 0; i < 250; i++) { game.skip(0.1); if (busy()) break find } }
+    game.look = () => { const c = game.camera; c.fov = ${fov}; c.updateProjectionMatrix(); c.position.set(${x}, 40, 19); c.lookAt(${x}, 0, -0.8) }
+    game.ratio = 2; game.resize()
+    ${logo ? `const el = document.createElement('div'); el.innerHTML = ${JSON.stringify(LOGO)}; el.style.cssText = 'position:absolute;left:3.5%;top:50%;translate:0 -50%;width:47%;filter:drop-shadow(0 8px 0 #0004)'; document.getElementById('app').append(el)` : ''}
+  })()`)
+  await sleep(300); await shot(file, format, 88)
 }
-await scene('', 2400, 1200)
-await shot(join(ROOT, 'brand/artwork.webp'), 'webp', 88)
-await scene(LOGO, 1200, 630)
-await shot('img/og-image.jpg', 'jpeg', 88)
-ws.close()
+await capture(join(ROOT, 'brand/artwork.webp'), 'webp', 2400, 1200, false, -1.5, 26.5)
+await capture('img/og-image.jpg', 'jpeg', 1200, 630, true, -5.1, 29.5)
+await server.close(); ws.close()
 done()

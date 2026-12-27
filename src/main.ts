@@ -1,7 +1,6 @@
 import './style.css'
-import { LOGO } from './ui/logo'
+import { Game } from './game/Game'
 
-// The game is not built yet: this is a title card, so the repository, icons, launch images and deployment can be set up first.
 // iOS home-screen apps can lay out one status bar short of the screen: size the page from the screen (--app-h). See the trovster-games skill.
 if ((navigator as Navigator & { standalone?: boolean }).standalone) {
   const root = document.documentElement
@@ -15,12 +14,24 @@ if ((navigator as Navigator & { standalone?: boolean }).standalone) {
 }
 
 const app = document.querySelector<HTMLDivElement>('#app')!, splash = document.getElementById('splash')
-app.innerHTML = `<main class="soon"><div class="lockup">${LOGO}</div><p>Coming soon.</p></main>`
-void document.fonts.ready.then(() => {
-  const fill = document.getElementById('splash-fill')
-  if (fill) Object.assign(fill.style, { transition: 'width .2s ease-out', width: '100%' })
-  setTimeout(() => { splash?.classList.add('done'); setTimeout(() => splash?.remove(), 500) }, 250)
-})
+app.innerHTML = '<canvas aria-hidden="true"></canvas>'
+try {
+  const game = new Game(app.querySelector('canvas')!, app)
+  // ?mode=night or rota starts straight away. ?hour=3 starts at 01:00, and ?seed= picks the parcels and trucks.
+  const query = new URLSearchParams(location.search), mode = query.get('mode'), hour = Number(query.get('hour')), seed = Number(query.get('seed'))
+  if (mode === 'night' || mode === 'rota' || hour > 0) game.start(mode === 'rota' ? 'rota' : 'night', seed || undefined, Math.min(7, Math.max(0, Math.floor(hour))))
+  if (import.meta.env.DEV) Object.assign(window, { game })
+  if (import.meta.hot) import.meta.hot.dispose(() => game.dispose())
+  void document.fonts.ready.then(() => {
+    const fill = document.getElementById('splash-fill')
+    if (fill) Object.assign(fill.style, { transition: 'width .2s ease-out', width: '100%' })
+    setTimeout(() => { splash?.classList.add('done'); setTimeout(() => splash?.remove(), 500) }, 250)
+  })
+} catch (error) {
+  splash?.remove()
+  app.innerHTML = '<div class="boot">Tiny Tarmac: Night Sort needs WebGL.<span>Turn on graphics acceleration and reload to play.</span></div>'
+  console.error(error)
+}
 
 // Offline: sw.js (emitted by the build) precaches the whole game. Needs https or localhost.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`)
