@@ -6,7 +6,7 @@
 
 [![Play Tiny Tarmac: Night Sort](play-the-game.svg)](https://tiny-tarmac-night-sort.games.trovster.com)
 <br>
-[Find out more](https://games.trovster.com/tiny-tarmac-night-sort/)
+[Find out more](https://games.trovster.com/tiny-tarmac/night-sort/)
 
 You don't drive this one. You run the depot at night. Parcels come down the conveyor, and you turn each one off to the right truck by its colour and shape. Three trucks wait at a time, each with its own district, its own capacity and its own time to leave. When one is full it goes, and another backs in. Whatever fits nowhere goes down the chute. Send too many to the wrong place and your night is over.
 
