@@ -10,7 +10,7 @@
 
 You don't drive this one. You run the depot at night. Parcels come down the conveyor, and you turn each one off to the right truck by its colour and shape. Three trucks wait at a time, each with its own district, its own capacity and its own time to leave. When one is full it goes, and another backs in. Whatever fits nowhere goes down the chute. Send too many to the wrong place and your night is over.
 
-One of the Tiny Tarmac **Arcade** games: different games from the main series, set in the same small world as [Tiny Tarmac](https://github.com/trovster/tiny-tarmac).
+One of the Tiny Tarmac **Arcade** games: different games from the main series, set in the same small world as [Tiny Tarmac](https://games.trovster.com/tiny-tarmac/).
 
 ## How to play
 
